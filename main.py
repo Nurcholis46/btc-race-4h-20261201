@@ -12,6 +12,13 @@ far in this run; there is no randomness, no clock, no network, no file I/O.
 
 Runs as: python3 -P -s /bot/main.py  (PYTHONHASHSEED=0), Python stdlib only.
 The wire protocol is spoken by the vendored kit shim (vendor/makefun_bars.py).
+
+Determinism: every order is a pure function of the hello message and the bars
+seen so far in this run, computed in IEEE-754 double precision in a fixed
+operation order. Two executions on the same window therefore produce
+byte-identical action logs, which the grader requires. Order client ids are
+sequential (t1, t2, ...) so fills can be matched back to decisions without
+any clock or randomness.
 """
 
 import os
@@ -43,6 +50,11 @@ REGIME_SPAN = 60            # regime EMA span (bars)
 FAST_SPAN = 12              # fast EMA span, used to time pacing trims into strength
 REENTRY_SLOPE_BARS = 20     # re-entry after a stop needs the regime EMA not falling over this span
 
+# Pacing budget: the guardrail counts FILLED trades, not orders sent, so the
+# bot tracks fills reported back in each batch and spends its remaining
+# budget only when the projected count at bar 240 would fall short. The
+# target sits above the guardrail minimum so a few rejections (max_slippage,
+# no_bar) cannot drop the window under 20 fills.
 PACE_TARGET = 26            # filled trades to reach by bar 240 (guardrail needs 20; buffer for rejections)
 PACE_SIZE_USDC = 105        # trim/rebuy refresh size (just over the 100 USDC minimum)
 PACE_MIN_GAP = 8            # minimum bars between fills before pacing acts in the first 240 bars
